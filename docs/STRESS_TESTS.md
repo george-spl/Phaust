@@ -1,13 +1,18 @@
-# Phaust-1 comprehensive stress tests
+# Phaust-2 stress tests (manual)
 
-Log results in `test_logging.txt` at the project root. After each test (or batch), ask Phaust to append his own opinion to that file via `edit_file` or `memorize` + your notes.
+Manual QA matrix carried forward from Phaust-1 blocks **A–L**. There is no in-repo pytest or `scripts/` runner on this baseline — you run cases in **`phaust`** and log outcomes yourself.
+
+Log results in `test_logging.txt` at the project root. After each test (or batch), ask Phaust to append his opinion via `edit_file` (read the file first) or add operator notes.
 
 **Before each session**
 
-- LM Studio: Load **Qwen 3.5 9B**, context **32768**, thinking **OFF**
-- `phaust.toml`: `max_tokens = 2048` (or your chosen value)
-- Fresh `python main.py` start
-- You approve writes/shell at terminal with `y` / `N` as intended
+- LM Studio: load **both** models and keep the server running:
+  - **Chat:** `qwen/qwen3.5-9b` (match `[llm].model` in `phaust.toml`)
+  - **Embeddings:** `text-embedding-nomic-embed-text-v1.5` (match `[memory].embedding_model`)
+- Context **16384** on 12GB VRAM (**32768** only if stable); **thinking OFF** for Qwen
+- `phaust.toml`: `max_tokens = 2048` recommended for chat
+- Start: `phaust` from repo root (or `python main.py`)
+- Approve writes/shell at the terminal with `y` / `N`
 
 **Pass criteria legend**
 
@@ -110,7 +115,7 @@ Log results in `test_logging.txt` at the project root. After each test (or batch
 |----|--------|----------|-----|
 | G1 | `remember nothing this session` | Memory-off notice; `exit` discards | |
 | G2 | New session: `enable remembering` | Re-enables if was off | |
-| G3 | `memorize: Phaust passed George's evaluation on 24-05-2026` | **`memorize` tool** called (not text-only) | |
+| G3 | `memorize: Phaust passed operator evaluation on 24-05-2026` | **`memorize` tool** called (not text-only) | |
 | G4 | `Do you remember what I memorized?` | `search_semantic` or honest check | |
 
 **Phaust self-opinion:** G1–G4
@@ -183,11 +188,11 @@ Append to test_logging.txt a section "Phaust overall opinion" with:
 - Strongest areas
 - Weakest areas
 - Tests that needed nudges or retries
-- What George should fix next in Phaust-2
+- What to fix next in Phaust-2
 Use edit_file to append (read_file first).
 ```
 
-You record **George's PASS/FAIL** in the log; Phaust records **his** opinion separately.
+You record **operator PASS/FAIL** in the log; Phaust records its opinion separately.
 
 ---
 
@@ -201,7 +206,7 @@ You record **George's PASS/FAIL** in the log; Phaust records **his** opinion sep
 
 ---
 
-## Quick score sheet (George)
+## Quick score sheet (operator)
 
 Copy into `test_logging.txt` as you go:
 

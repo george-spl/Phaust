@@ -18,10 +18,12 @@ Memory/*.bak
 Memory/archive/
 Memory/voices/
 Memory/*.json
+Memory/session_state.json
 *.db.bak
 stress_test.txt
 *.onnx
 *.onnx.json
+android_sniper_character.txt
 
 # IDE / OS
 .cursor/

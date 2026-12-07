@@ -11,24 +11,54 @@ from phaust.shell import ShellConfig, default_shell_config
 
 
 @dataclass(frozen=True)
+class RetrievalConfig:
+    hybrid: bool = True
+    filename_boost: float = 0.4
+    lexical_weight: float = 0.25
+    query_expansion: bool = True
+
+
+@dataclass(frozen=True)
+class TaskConfig:
+    enabled: bool = True
+    storage_dir: str = "Memory/tasks"
+    auto_checkpoint: bool = True
+
+
+@dataclass(frozen=True)
+class SynthesisConfig:
+    """Optional second model for explain-mode synthesis (defaults to main [llm])."""
+
+    model: str | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+    temperature: float = 0.2
+    max_tokens: int = 1024
+
+
+@dataclass(frozen=True)
 class PhaustConfig:
     model: str = "qwen/qwen3.5-9b"
     base_url: str = "http://127.0.0.1:1234/v1"
     api_key: str = "NO_API_KEY"
     temperature: float = 0.3
     max_tokens: int = 8192
+    synthesis: SynthesisConfig = field(default_factory=SynthesisConfig)
     workspace_root: Path | None = None
     max_messages: int = 50
     compact_batch: int = 10
     max_episodes: int = 500
     semantic_top_k: int = 5
+    embedding_model: str | None = None
     max_tool_rounds: int = 12
     max_write_proposals: int = 2
     require_write_approval: bool = True
-    iteration: int = 1
-    name: str = "Phaust-1"
+    iteration: int = 2
+    name: str = "Phaust-2"
     agents_md: str = "AGENTS.md"
     shell: ShellConfig = field(default_factory=default_shell_config)
+    tasks: TaskConfig = field(default_factory=TaskConfig)
+    retrieval: RetrievalConfig = field(default_factory=RetrievalConfig)
 
 
 def _parse_shell_allow(raw: Any, default: tuple[str, ...]) -> tuple[str, ...]:
@@ -48,11 +78,13 @@ def _resolve_path(value: str, base: Path) -> Path:
 def _coerce_table(raw: dict[str, Any], config: PhaustConfig, base: Path) -> PhaustConfig:
     """Build a new config from defaults + TOML tables."""
     llm = raw.get("llm") or {}
+    synth_raw = llm.get("synthesis") if isinstance(llm.get("synthesis"), dict) else {}
     workspace = raw.get("workspace") or {}
     memory = raw.get("memory") or {}
     agent = raw.get("agent") or {}
     meta = raw.get("phaust") or {}
     shell = raw.get("shell") or {}
+    tasks = raw.get("tasks") or {}
 
     ws_root = config.workspace_root
     if isinstance(workspace.get("root"), str) and workspace["root"].strip():
@@ -73,17 +105,43 @@ def _coerce_table(raw: dict[str, Any], config: PhaustConfig, base: Path) -> Phau
         allow=_parse_shell_allow(shell.get("allow"), base_shell.allow),
     )
 
+    base_synth = config.synthesis
+    synth_model = synth_raw.get("model")
+    synth_cfg = SynthesisConfig(
+        model=str(synth_model) if synth_model else base_synth.model,
+        base_url=(
+            str(synth_raw["base_url"]).rstrip("/")
+            if isinstance(synth_raw.get("base_url"), str)
+            and synth_raw["base_url"].strip()
+            else base_synth.base_url
+        ),
+        api_key=(
+            str(synth_raw["api_key"])
+            if isinstance(synth_raw.get("api_key"), str) and synth_raw["api_key"].strip()
+            else base_synth.api_key
+        ),
+        temperature=float(synth_raw.get("temperature", base_synth.temperature)),
+        max_tokens=int(synth_raw.get("max_tokens", base_synth.max_tokens)),
+    )
+
     return PhaustConfig(
         model=str(llm.get("model", config.model)),
         base_url=str(llm.get("base_url", config.base_url)).rstrip("/"),
         api_key=str(llm.get("api_key", config.api_key)),
         temperature=float(llm.get("temperature", config.temperature)),
         max_tokens=int(llm.get("max_tokens", config.max_tokens)),
+        synthesis=synth_cfg,
         workspace_root=ws_root,
         max_messages=int(memory.get("max_messages", config.max_messages)),
         compact_batch=int(memory.get("compact_batch", config.compact_batch)),
         max_episodes=int(memory.get("max_episodes", config.max_episodes)),
         semantic_top_k=int(memory.get("semantic_top_k", config.semantic_top_k)),
+        embedding_model=(
+            str(memory["embedding_model"]).strip()
+            if isinstance(memory.get("embedding_model"), str)
+            and str(memory["embedding_model"]).strip()
+            else config.embedding_model
+        ),
         max_tool_rounds=int(agent.get("max_tool_rounds", config.max_tool_rounds)),
         max_write_proposals=int(
             agent.get("max_write_proposals", config.max_write_proposals)
@@ -95,6 +153,25 @@ def _coerce_table(raw: dict[str, Any], config: PhaustConfig, base: Path) -> Phau
         name=str(meta.get("name", config.name)),
         agents_md=str(agent.get("agents_md", config.agents_md)),
         shell=shell_cfg,
+        tasks=TaskConfig(
+            enabled=bool(tasks.get("enabled", config.tasks.enabled)),
+            storage_dir=str(tasks.get("storage_dir", config.tasks.storage_dir)),
+            auto_checkpoint=bool(
+                tasks.get("auto_checkpoint", config.tasks.auto_checkpoint)
+            ),
+        ),
+        retrieval=RetrievalConfig(
+            hybrid=bool(memory.get("hybrid_retrieval", config.retrieval.hybrid)),
+            filename_boost=float(
+                memory.get("filename_boost", config.retrieval.filename_boost)
+            ),
+            lexical_weight=float(
+                memory.get("lexical_weight", config.retrieval.lexical_weight)
+            ),
+            query_expansion=bool(
+                memory.get("query_expansion", config.retrieval.query_expansion)
+            ),
+        ),
     )
 
 
